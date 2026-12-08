@@ -16,6 +16,7 @@ return [
 
     'modul_d1' => [
         'base_url' => env('D1_SERVICE_BASE_URL'),
+        'token' => env('API_DUMMY_TOKEN'),
     ],
 
     'postmark' => [

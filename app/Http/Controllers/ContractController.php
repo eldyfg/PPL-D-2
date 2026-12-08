@@ -28,10 +28,13 @@ class ContractController extends Controller
             ], 503);
         }
 
-        $allowedStatuses = ['ACTIVE', 'REGISTERED'];
-        $projectStatus = $project['status'] ?? 'ACTIVE';
+        $projectStatus = $project['status'] ?? 'DRAFT';
 
-        if (!$project || !in_array($projectStatus, $allowedStatuses)) {
+        if (
+            !$project
+            || $projectStatus !== 'REGISTERED'
+            || empty($project['active'])
+        ) {
             return response()->json([
                 'status' => 'error',
                 'code' => 'INVALID_PROJECT',
@@ -55,6 +58,9 @@ class ContractController extends Controller
             'data' => [
                 'contractId' => $contract->contract_id,
                 'projectId' => $contract->project_id,
+                'canonicalCode' => $project['canonicalCode'] ?? null,
+                'clientId' => $project['clientId'] ?? null,
+                'clientName' => $project['clientName'] ?? null,
                 'contractNumber' => $contract->contract_number,
                 'contractValue' => number_format((float) $contract->contract_value, 2, '.', ''),
                 'createdBy' => $contract->created_by,

@@ -22,6 +22,9 @@ Route::prefix('v1')->group(function () {
         // API-K02-02: Menampilkan daftar termin siap ditagih beserta status PO dari D-1
         Route::get('/termins', [TerminController::class, 'index']);
 
+        // Menampilkan daftar riwayat invoice
+        Route::get('/invoices', [InvoiceController::class, 'index']);
+
         // API-K02-03: Menerbitkan invoice baru dari termin siap ditagih
         Route::post('/invoices', [InvoiceController::class, 'store']);
 

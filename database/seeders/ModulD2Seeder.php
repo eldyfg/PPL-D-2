@@ -44,7 +44,7 @@ class ModulD2Seeder extends Seeder
         $contract4 = Contract::updateOrCreate(
             ['contract_id' => 'ktr-demo-004'],
             [
-                'project_id' => 'prj-demo-002',
+                'project_id' => '01924b1e-7f32-7a81-9b12-45e8a1234002',
                 'contract_number' => 'KTR/2026/004',
                 'contract_value' => 80000000.00,
                 'created_by' => 'emp-demo-007',
@@ -145,7 +145,7 @@ class ModulD2Seeder extends Seeder
                 'ppn_amount' => 11000000.00,
                 'pph_amount' => 2000000.00,
                 'total_amount' => 109000000.00,
-                'status' => 'TERTAGIH',
+                'status' => 'TERBAYAR',
                 'created_by' => 'emp-demo-012',
                 'created_at' => Carbon::parse('2026-10-11 02:00:00'),
             ]
@@ -160,6 +160,18 @@ class ModulD2Seeder extends Seeder
                 'changed_at' => Carbon::parse('2026-10-11 02:00:00'),
                 'changed_by' => 'emp-demo-012',
                 'note' => 'Invoice diterbitkan oleh petugas keuangan',
+            ]
+        );
+
+        InvoiceHistory::updateOrCreate(
+            [
+                'invoice_id' => 'inv-demo-sample',
+                'status' => 'TERBAYAR',
+            ],
+            [
+                'changed_at' => Carbon::parse('2026-10-18 04:30:00'),
+                'changed_by' => 'emp-demo-012',
+                'note' => 'Pembayaran invoice telah diterima',
             ]
         );
     }

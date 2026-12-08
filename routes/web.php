@@ -18,6 +18,10 @@ Route::get('/termins', fn () => view('termins.index', [
     'title' => 'Daftar Termin | InvoiceKu',
     'pageHeading' => 'Termin siap ditagih',
 ]))->name('termins');
+Route::get('/invoice-history', fn () => view('invoices.history', [
+    'title' => 'Riwayat Invoice | InvoiceKu',
+    'pageHeading' => 'Riwayat invoice',
+]))->name('invoice-history');
 Route::get('/invoices', fn () => view('invoices.create', [
     'title' => 'Buat Invoice | InvoiceKu',
     'pageHeading' => 'Buat invoice',
