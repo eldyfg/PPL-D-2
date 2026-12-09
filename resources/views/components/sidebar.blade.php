@@ -25,6 +25,11 @@
             'route' => 'invoices',
             'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M7.5 3.75h9A1.75 1.75 0 0 1 18.25 5.5v15l-3.25-1.75-3.25 1.75-3.25-1.75-3.25 1.75v-15A1.75 1.75 0 0 1 7.5 3.75ZM9 9h6m-6 3.5h4.5"/>',
         ],
+        [
+            'label' => 'Riwayat Invoice',
+            'route' => 'invoice-history',
+            'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12a8.25 8.25 0 1 0 2.416-5.834L3.75 8.583M3.75 3.75v4.833h4.833M12 7.5v4.75l3.25 1.75"/>',
+        ],
     ];
 @endphp
 

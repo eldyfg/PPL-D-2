@@ -8,7 +8,7 @@ class GetTerminsRequest extends BaseApiRequest
     {
         return [
             'status' => 'nullable|string|in:BELUM_SIAP,SIAP_DITAGIH,SUDAH_DITAGIHKAN',
-            'projectId' => 'nullable|string|max:100',
+            'projectId' => ['nullable', 'string', 'regex:/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/'],
             'page' => 'nullable|integer|min:1',
             'pageSize' => 'nullable|integer|min:1|max:100',
         ];

@@ -41,17 +41,17 @@ class D1ProjectServiceClient
         // Ambil base URL dari config atau .env
         $baseUrl = config('services.modul_d1.base_url', env('D1_SERVICE_BASE_URL', 'http://localhost:3000/api/v1'));
         
-        // Ambil token yang sudah kitauji sebelumnya
-        $token = env('F2_API_TOKEN', 'dummy-token-lokal');
+        $token = config('services.modul_d1.token', env('API_DUMMY_TOKEN', 'dummy-token-lokal'));
 
         if (!empty($baseUrl)) {
             try {
                 // Melakukan request HTTP ke server D-1 dengan menyertakan token
-                $response = Http::timeout(3)
+                $response = Http::acceptJson()
+                    ->timeout(3)
                     ->withToken($token)
                     ->get("{$baseUrl}/projects/{$projectId}");
 
-                if ($response->status() === 404) {
+                if (in_array($response->status(), [400, 404], true)) {
                     return null;
                 }
 
@@ -65,12 +65,16 @@ class D1ProjectServiceClient
                 // Memetakan respons agar sesuai dengan kebutuhan Modul D-2
                 return [
                     'projectId' => $data['projectId'] ?? $projectId,
+                    'canonicalCode' => $data['canonicalCode'] ?? null,
                     'projectName' => $data['projectName'] ?? 'Proyek D-1',
                     'poReceived' => $poReceived,
                     'poStatus' => $poReceived ? 'PO_ADA' : 'PO_TIDAK_ADA',
                     'isTemporaryClient' => (bool) ($data['isTemporaryClient'] ?? false),
                     'clientId' => $data['clientId'] ?? null,
-                    'status' => $data['status'] ?? 'ACTIVE',
+                    'clientName' => $data['clientName'] ?? null,
+                    'documentsComplete' => (bool) ($data['documentsComplete'] ?? false),
+                    'status' => $data['status'] ?? 'DRAFT',
+                    'active' => (bool) ($data['active'] ?? false),
                 ];
 
             } catch (Exception $e) {

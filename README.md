@@ -110,6 +110,12 @@ API menggunakan prefix `/api/v1` dan format respons JSON.
 | `GET` | `/api/v1/tax-parameters/applicable` | Petugas Keuangan | Mengambil parameter pajak yang berlaku |
 | `POST` | `/api/v1/contracts` | Admin, PM, AM/PM, atau Petugas Keuangan | Mencatat kontrak komersial |
 
+### Integrasi Modul D-1
+
+Jalankan D-1 pada port `3000` dan atur `D1_SERVICE_BASE_URL` ke alamat API-nya, misalnya `http://127.0.0.1:3000/api/v1`. Atur `API_DUMMY_TOKEN` dengan token D-1 yang valid. Kedua layanan dapat berjalan berdampingan karena D-2 biasanya menggunakan port `8000`.
+
+D-2 menyimpan UUID v7 `projectId` sebagai kunci relasi kontrak. `canonicalCode`, `clientId`, status proyek, dan status PO dibaca langsung dari D-1 setiap kali daftar termin dimuat; tombol **Muat ulang** mengambil perubahan terbaru. Penerbitan invoice ditolak dengan `422` bila `poReceived` bernilai `false`, dan pembacaan daftar termin mengembalikan `503` bila layanan D-1 tidak tersedia.
+
 Endpoint API membutuhkan header autentikasi berikut:
 
 ```http

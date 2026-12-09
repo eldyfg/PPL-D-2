@@ -28,17 +28,18 @@
       "get": {
         "tags": ["Termin"],
         "summary": "Menampilkan daftar termin siap ditagih beserta status PO",
-        "description": "Mengambil daftar rencana termin kontrak dengan filter ID proyek dan status penagihan.\nData termin diperkaya dengan informasi status PO (poStatus) dari Modul D-1 untuk keperluan UI-K02-01.",
+        "description": "Mengambil daftar rencana termin kontrak dengan filter ID proyek dan status penagihan.\nData termin diperkaya dengan metadata proyek terkini dari Modul D-1. D-2 menyimpan projectId sebagai kunci relasi dan mengambil canonicalCode, clientId, status, serta PO pada setiap pemuatan daftar.",
         "operationId": "getTermins",
         "parameters": [
           {
             "name": "projectId",
             "in": "query",
             "required": false,
-            "description": "ID proyek kanonis dari Modul D-1. Jika dikosongkan, menampilkan semua proyek.",
+            "description": "UUID v7 proyek dari Modul D-1. Jika dikosongkan, menampilkan semua proyek.",
             "schema": {
               "type": "string",
-              "example": "prj-demo-001"
+              "format": "uuid",
+              "example": "01924b1e-7f32-7a81-9b12-45e8a1234567"
             }
           },
           {
@@ -433,12 +434,43 @@
           },
           "projectId": {
             "type": "string",
-            "example": "prj-demo-001"
+            "format": "uuid",
+            "example": "01924b1e-7f32-7a81-9b12-45e8a1234567"
+          },
+          "canonicalCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Kode proyek terkini dari D-1; dapat berubah saat proyek diregistrasi.",
+            "example": "202601"
+          },
+          "clientId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Identitas klien dari D-1/F-6.",
+            "example": "PTFIKRI"
+          },
+          "clientName": {
+            "type": "string",
+            "nullable": true,
+            "example": "PT Fikri Solusi Mandiri"
+          },
+          "projectStatus": {
+            "type": "string",
+            "nullable": true,
+            "description": "Status proyek terkini dari D-1.",
+            "example": "REGISTERED"
+          },
+          "poReceived": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Nilai PO terkini dari D-1; null jika data proyek tidak tersedia.",
+            "example": true
           },
           "poStatus": {
             "type": "string",
             "nullable": true,
             "enum": ["PO_ADA", "PO_TIDAK_ADA"],
+            "description": "Status Purchase Order dari D-1. Bernilai null bila data proyek tidak tersedia.",
             "example": "PO_ADA"
           }
         }
@@ -674,7 +706,23 @@
                   },
                   "projectId": {
                     "type": "string",
-                    "example": "prj-demo-001"
+                    "format": "uuid",
+                    "example": "01924b1e-7f32-7a81-9b12-45e8a1234567"
+                  },
+                  "canonicalCode": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "202601"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "PTFIKRI"
+                  },
+                  "clientName": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "PT Fikri Solusi Mandiri"
                   },
                   "poStatus": {
                     "type": "string",

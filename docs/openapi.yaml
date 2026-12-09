@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: API Kontrak Komersial, Termin, dan Invoice (Modul D-2)
   description: |
-    Spesifikasi REST API untuk Modul D-2 (Kontrak komersial, termin, dan invoice) pada sistem Enterprise Resource Planning (ERP) Software untuk PT Anaheim Nimbus Universal.
+    Spesifikasi REST API untuk Modul D-2 (Kontrak komersial, termin, dan invoice) pada sistem Enterprise Resource Planning (ERP) PT Anaheim Nimbus Universal.
     
     Spesifikasi ini disusun untuk memenuhi tugas Mata Kuliah Proyek Perangkat Lunak - Pertemuan 3.
     

@@ -17,6 +17,52 @@ use Illuminate\Support\Facades\DB;
 class InvoiceController extends Controller
 {
     /**
+     * Menampilkan daftar invoice beserta status dan riwayat terakhir.
+     */
+    public function index(): JsonResponse
+    {
+        $invoices = Invoice::with(['termin.contract', 'histories'])
+            ->orderByDesc('invoice_date')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $items = $invoices->map(function (Invoice $invoice) {
+            $latestHistory = $invoice->histories
+                ->sortByDesc('changed_at')
+                ->first();
+            $contract = $invoice->termin->contract ?? null;
+
+            return [
+                'invoiceId' => $invoice->invoice_id,
+                'invoiceNumber' => $invoice->invoice_number,
+                'invoiceDate' => $invoice->invoice_date->format('Y-m-d'),
+                'dppAmount' => number_format((float) $invoice->dpp_amount, 2, '.', ''),
+                'totalAmount' => number_format((float) $invoice->total_amount, 2, '.', ''),
+                'status' => $invoice->status,
+                'terminId' => $invoice->termin_id,
+                'terminNumber' => (int) ($invoice->termin->termin_number ?? 1),
+                'contractNumber' => $contract->contract_number ?? '',
+                'projectId' => $contract->project_id ?? '',
+                'latestHistory' => $latestHistory ? [
+                    'status' => $latestHistory->status,
+                    'changedAt' => $latestHistory->changed_at ? $latestHistory->changed_at->toISOString() : null,
+                    'changedBy' => $latestHistory->changed_by,
+                    'note' => $latestHistory->note,
+                ] : null,
+            ];
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Riwayat invoice berhasil dimuat',
+            'data' => [
+                'items' => $items,
+                'totalItems' => $items->count(),
+            ],
+        ], 200);
+    }
+
+    /**
      * API-K02-03: Menerbitkan invoice baru dari termin yang siap ditagih.
      */
     public function store(

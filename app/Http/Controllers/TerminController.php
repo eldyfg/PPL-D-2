@@ -6,7 +6,6 @@ use App\Http\Requests\GetTerminsRequest;
 use App\Models\Termin;
 use App\Services\D1ProjectServiceClient;
 use App\Services\D1ServiceUnavailableException;
-use Exception;
 use Illuminate\Http\JsonResponse;
 
 class TerminController extends Controller
@@ -57,24 +56,29 @@ class TerminController extends Controller
         $totalItems = $query->count();
         $termins = $query->skip(($page - 1) * $pageSize)->take($pageSize)->get();
 
-        // Resolusi status PO dari D-1 untuk setiap proyek (dengan memoization lokal)
-        $projectPoCache = [];
-        $items = $termins->map(function ($termin) use ($d1Client, &$projectPoCache) {
+        // Resolve current D-1 data once per project on each request so refreshes
+        // reflect changes made in the upstream project service.
+        $projectCache = [];
+        foreach ($termins as $termin) {
             $pId = $termin->contract->project_id ?? null;
-            $poStatus = null;
-
-            if ($pId) {
-                if (!array_key_exists($pId, $projectPoCache)) {
-                    try {
-                        $pData = $d1Client->getProject($pId);
-                        $projectPoCache[$pId] = $pData['poStatus'] ?? null;
-                    } catch (Exception $e) {
-                        $projectPoCache[$pId] = null; // null jika D-1 tidak dapat dihubungi sesuai spesifikasi OpenAPI
-                    }
-                }
-                $poStatus = $projectPoCache[$pId];
+            if (!$pId || array_key_exists($pId, $projectCache)) {
+                continue;
             }
 
+            try {
+                $projectCache[$pId] = $d1Client->getProject($pId);
+            } catch (D1ServiceUnavailableException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 'DEPENDENCY_UNAVAILABLE',
+                    'message' => 'Layanan eksternal D-1 tidak dapat dihubungi saat memuat status proyek',
+                ], 503);
+            }
+        }
+
+        $items = $termins->map(function ($termin) use ($projectCache) {
+            $pId = $termin->contract->project_id ?? null;
+            $project = $pId ? ($projectCache[$pId] ?? null) : null;
             return [
                 'terminId' => $termin->termin_id,
                 'terminNumber' => (int) $termin->termin_number,
@@ -84,7 +88,12 @@ class TerminController extends Controller
                 'contractId' => $termin->contract_id,
                 'contractNumber' => $termin->contract->contract_number ?? '',
                 'projectId' => $pId,
-                'poStatus' => $poStatus,
+                'canonicalCode' => $project['canonicalCode'] ?? null,
+                'clientId' => $project['clientId'] ?? null,
+                'clientName' => $project['clientName'] ?? null,
+                'projectStatus' => $project['status'] ?? null,
+                'poReceived' => $project['poReceived'] ?? null,
+                'poStatus' => $project['poStatus'] ?? null,
             ];
         });
 
