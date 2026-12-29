@@ -50,6 +50,8 @@ class Invoice extends Model
 
     public function histories(): HasMany
     {
-        return $this->hasMany(InvoiceHistory::class, 'invoice_id', 'invoice_id')->orderBy('changed_at', 'asc');
+        return $this->hasMany(InvoiceHistory::class, 'invoice_id', 'invoice_id')
+            ->orderBy('changed_at', 'asc')
+            ->orderBy('id', 'asc');
     }
 }
