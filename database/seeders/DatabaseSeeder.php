@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             ModulD2Seeder::class,
+            InvoiceSeeder::class,
         ]);
     }
 }

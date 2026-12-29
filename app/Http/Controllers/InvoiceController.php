@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreateInvoiceRequest;
+use App\Http\Requests\GetInvoiceHistoryRequest;
+use App\Http\Requests\GetInvoicesRequest;
 use App\Models\Invoice;
 use App\Models\InvoiceHistory;
 use App\Models\Termin;
@@ -17,49 +19,141 @@ use Illuminate\Support\Facades\DB;
 class InvoiceController extends Controller
 {
     /**
-     * Menampilkan daftar invoice beserta status dan riwayat terakhir.
+     * Menampilkan daftar riwayat invoice beserta status dan perubahan terakhir.
      */
-    public function index(): JsonResponse
+    public function index(GetInvoicesRequest $request): JsonResponse
     {
-        $invoices = Invoice::with(['termin.contract', 'histories'])
+        $status = $request->query('status');
+        $projectId = $request->query('projectId');
+        $contractId = $request->query('contractId');
+        $search = trim((string) $request->query('search', ''));
+        $dateFrom = $request->query('dateFrom');
+        $dateTo = $request->query('dateTo');
+        $page = (int) $request->query('page', 1);
+        $pageSize = (int) $request->query('pageSize', 20);
+
+        $query = Invoice::with(['termin.contract', 'histories'])
+            ->when(!empty($status), fn ($q) => $q->where('status', $status))
+            ->when(!empty($projectId), function ($q) use ($projectId) {
+                $q->whereHas('termin.contract', fn ($sub) => $sub->where('project_id', $projectId));
+            })
+            ->when(!empty($contractId), function ($q) use ($contractId) {
+                $q->whereHas('termin', fn ($sub) => $sub->where('contract_id', $contractId));
+            })
+            ->when(!empty($dateFrom), fn ($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
+            ->when(!empty($dateTo), fn ($q) => $q->whereDate('invoice_date', '<=', $dateTo))
+            ->when($search !== '', function ($q) use ($search) {
+                $escaped = addcslashes($search, '%_\\');
+                $pattern = "%{$escaped}%";
+                $q->where(function ($sub) use ($pattern) {
+                    $sub->where('invoice_number', 'like', $pattern)
+                        ->orWhere('invoice_id', 'like', $pattern)
+                        ->orWhereHas('termin.contract', function ($contractQuery) use ($pattern) {
+                            $contractQuery->where('contract_number', 'like', $pattern)
+                                ->orWhere('project_id', 'like', $pattern);
+                        });
+                });
+            })
             ->orderByDesc('invoice_date')
             ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('invoice_id');
 
-        $items = $invoices->map(function (Invoice $invoice) {
-            $latestHistory = $invoice->histories
-                ->sortByDesc('changed_at')
-                ->first();
-            $contract = $invoice->termin->contract ?? null;
+        $totalItems = $query->count();
+        $invoices = $query->skip(($page - 1) * $pageSize)->take($pageSize)->get();
 
-            return [
-                'invoiceId' => $invoice->invoice_id,
-                'invoiceNumber' => $invoice->invoice_number,
-                'invoiceDate' => $invoice->invoice_date->format('Y-m-d'),
-                'dppAmount' => number_format((float) $invoice->dpp_amount, 2, '.', ''),
-                'totalAmount' => number_format((float) $invoice->total_amount, 2, '.', ''),
-                'status' => $invoice->status,
-                'terminId' => $invoice->termin_id,
-                'terminNumber' => (int) ($invoice->termin->termin_number ?? 1),
-                'contractNumber' => $contract->contract_number ?? '',
-                'projectId' => $contract->project_id ?? '',
-                'latestHistory' => $latestHistory ? [
-                    'status' => $latestHistory->status,
-                    'changedAt' => $latestHistory->changed_at ? $latestHistory->changed_at->toISOString() : null,
-                    'changedBy' => $latestHistory->changed_by,
-                    'note' => $latestHistory->note,
-                ] : null,
-            ];
-        });
+        $items = $invoices->map(fn (Invoice $invoice) => $this->formatInvoiceListItem($invoice));
 
         return response()->json([
             'status' => 'success',
             'message' => 'Riwayat invoice berhasil dimuat',
             'data' => [
                 'items' => $items,
+                'page' => $page,
+                'pageSize' => $pageSize,
+                'totalItems' => $totalItems,
+            ],
+        ], 200);
+    }
+
+    /**
+     * Mengambil daftar riwayat perubahan status untuk satu invoice.
+     */
+    public function history(string $invoiceId, GetInvoiceHistoryRequest $request): JsonResponse
+    {
+        $invoice = Invoice::find($invoiceId);
+
+        if (!$invoice) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'INVOICE_NOT_FOUND',
+                'message' => "Invoice dengan ID '{$invoiceId}' tidak ditemukan",
+            ], 404);
+        }
+
+        $order = $request->query('order', 'asc');
+        $histories = InvoiceHistory::where('invoice_id', $invoiceId)
+            ->orderBy('changed_at', $order)
+            ->orderBy('id', $order)
+            ->get();
+
+        $items = $histories->map(fn (InvoiceHistory $hist) => [
+            'id' => $hist->id,
+            'invoiceId' => $hist->invoice_id,
+            'status' => $hist->status,
+            'changedAt' => $hist->changed_at ? $hist->changed_at->toISOString() : null,
+            'changedBy' => $hist->changed_by,
+            'note' => $hist->note,
+        ])->values();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Riwayat status invoice berhasil dimuat',
+            'data' => [
+                'invoiceId' => $invoice->invoice_id,
+                'invoiceNumber' => $invoice->invoice_number,
+                'currentStatus' => $invoice->status,
+                'items' => $items,
                 'totalItems' => $items->count(),
             ],
         ], 200);
+    }
+
+    /**
+     * Format satu item ringkasan invoice untuk endpoint daftar riwayat invoice.
+     */
+    private function formatInvoiceListItem(Invoice $invoice): array
+    {
+        $latestHistory = $invoice->histories
+            ->sort(function (InvoiceHistory $a, InvoiceHistory $b) {
+                $timeCmp = ($b->changed_at?->getTimestamp() ?? 0) <=> ($a->changed_at?->getTimestamp() ?? 0);
+                return $timeCmp !== 0 ? $timeCmp : ($b->id <=> $a->id);
+            })
+            ->first();
+        $contract = $invoice->termin->contract ?? null;
+
+        return [
+            'invoiceId' => $invoice->invoice_id,
+            'invoiceNumber' => $invoice->invoice_number,
+            'invoiceDate' => $invoice->invoice_date?->format('Y-m-d'),
+            'dppAmount' => number_format((float) $invoice->dpp_amount, 2, '.', ''),
+            'ppnAmount' => number_format((float) $invoice->ppn_amount, 2, '.', ''),
+            'pphAmount' => number_format((float) $invoice->pph_amount, 2, '.', ''),
+            'totalAmount' => number_format((float) $invoice->total_amount, 2, '.', ''),
+            'status' => $invoice->status,
+            'terminId' => $invoice->termin_id,
+            'terminNumber' => (int) ($invoice->termin->termin_number ?? 1),
+            'contractId' => $contract->contract_id ?? '',
+            'contractNumber' => $contract->contract_number ?? '',
+            'projectId' => $contract->project_id ?? '',
+            'createdBy' => $invoice->created_by,
+            'createdAt' => $invoice->created_at?->toISOString(),
+            'latestHistory' => $latestHistory ? [
+                'status' => $latestHistory->status,
+                'changedAt' => $latestHistory->changed_at ? $latestHistory->changed_at->toISOString() : null,
+                'changedBy' => $latestHistory->changed_by,
+                'note' => $latestHistory->note,
+            ] : null,
+        ];
     }
 
     /**

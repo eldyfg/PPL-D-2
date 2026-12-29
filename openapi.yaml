@@ -169,6 +169,98 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/invoices:
+    get:
+      tags:
+        - Invoice
+      summary: Menampilkan daftar riwayat invoice beserta status terakhir
+      description: |
+        Mengambil daftar seluruh invoice yang telah diterbitkan dengan dukungan filter status, proyek, kontrak, rentang tanggal, pencarian, serta paginasi.
+        Setiap item menyertakan ringkasan perubahan status terakhir (`latestHistory`) untuk halaman Riwayat Invoice.
+      operationId: getInvoices
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter status invoice.
+          schema:
+            type: string
+            enum:
+              - TERTAGIH
+              - TERBAYAR
+        - name: projectId
+          in: query
+          required: false
+          description: Filter berdasarkan ID proyek dari Modul D-1.
+          schema:
+            type: string
+        - name: contractId
+          in: query
+          required: false
+          description: Filter berdasarkan ID kontrak.
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          description: Kata kunci pencarian pada nomor invoice, ID invoice, nomor kontrak, atau projectId.
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          required: false
+          description: Tanggal awal filter `invoiceDate` (YYYY-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          required: false
+          description: Tanggal akhir filter `invoiceDate` (YYYY-MM-DD).
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          required: false
+          description: Nomor halaman data (mulai dari 1).
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          description: Jumlah baris data per halaman (rentang 1-100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Daftar riwayat invoice berhasil dimuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceListResponse'
+        '400':
+          description: Parameter filter atau paginasi tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Token autentikasi tidak ada atau tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Pengguna bukan petugas keuangan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags:
         - Invoice
@@ -343,6 +435,64 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Peran bukan petugas keuangan atau modul konsumen yang berwenang.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Invoice dengan ID tersebut tidak ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/invoices/{invoiceId}/history:
+    get:
+      tags:
+        - Invoice
+      summary: Mengambil riwayat perubahan status untuk satu invoice
+      description: |
+        Mengambil seluruh catatan riwayat audit perubahan status (`invoice_histories`) untuk satu invoice tertentu.
+      operationId: getInvoiceHistory
+      parameters:
+        - name: invoiceId
+          in: path
+          required: true
+          description: ID unik invoice (D-2).
+          schema:
+            type: string
+          example: "inv-demo-sample"
+        - name: order
+          in: query
+          required: false
+          description: Urutan waktu riwayat (`asc` atau `desc`, bawaan `asc`).
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        '200':
+          description: Riwayat status invoice berhasil dimuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceHistoryResponse'
+        '400':
+          description: Parameter query `order` tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Token tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Pengguna bukan petugas keuangan.
           content:
             application/json:
               schema:
@@ -802,6 +952,186 @@ components:
                   note:
                     type: string
                     example: "Invoice diterbitkan oleh petugas keuangan"
+
+    InvoiceHistoryEntry:
+      type: object
+      required:
+        - status
+        - changedAt
+        - changedBy
+      properties:
+        id:
+          type: integer
+          example: 1
+        invoiceId:
+          type: string
+          example: "inv-demo-sample"
+        status:
+          type: string
+          enum:
+            - TERTAGIH
+            - TERBAYAR
+          example: "TERTAGIH"
+        changedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-01T02:00:00Z"
+        changedBy:
+          type: string
+          example: "emp-demo-012"
+        note:
+          type: string
+          nullable: true
+          example: "Invoice diterbitkan oleh petugas keuangan"
+
+    InvoiceListItem:
+      type: object
+      required:
+        - invoiceId
+        - invoiceNumber
+        - invoiceDate
+        - dppAmount
+        - ppnAmount
+        - pphAmount
+        - totalAmount
+        - status
+        - terminId
+        - terminNumber
+        - contractId
+        - contractNumber
+        - projectId
+      properties:
+        invoiceId:
+          type: string
+          example: "inv-demo-sample"
+        invoiceNumber:
+          type: string
+          example: "INV-2026-SAMPLE"
+        invoiceDate:
+          type: string
+          format: date
+          nullable: true
+          example: "2026-10-11"
+        dppAmount:
+          type: string
+          example: "100000000.00"
+        ppnAmount:
+          type: string
+          example: "11000000.00"
+        pphAmount:
+          type: string
+          example: "2000000.00"
+        totalAmount:
+          type: string
+          example: "109000000.00"
+        status:
+          type: string
+          enum:
+            - TERTAGIH
+            - TERBAYAR
+          example: "TERTAGIH"
+        terminId:
+          type: string
+          example: "trm-demo-sample"
+        terminNumber:
+          type: integer
+          example: 1
+        contractId:
+          type: string
+          example: "ktr-demo-sample"
+        contractNumber:
+          type: string
+          example: "KTR/2026/SAMPLE"
+        projectId:
+          type: string
+          example: "01924b1e-7f32-7a81-9b12-45e8a1234567"
+        createdBy:
+          type: string
+          example: "emp-demo-012"
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-10-11T02:00:00Z"
+        latestHistory:
+          nullable: true
+          $ref: '#/components/schemas/InvoiceHistoryEntry'
+
+    InvoiceListResponse:
+      type: object
+      required:
+        - status
+        - data
+      properties:
+        status:
+          type: string
+          example: "success"
+        message:
+          type: string
+          example: "Riwayat invoice berhasil dimuat"
+        data:
+          type: object
+          required:
+            - items
+            - page
+            - pageSize
+            - totalItems
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/InvoiceListItem'
+            page:
+              type: integer
+              example: 1
+            pageSize:
+              type: integer
+              example: 20
+            totalItems:
+              type: integer
+              example: 1
+
+    InvoiceHistoryResponse:
+      type: object
+      required:
+        - status
+        - data
+      properties:
+        status:
+          type: string
+          example: "success"
+        message:
+          type: string
+          example: "Riwayat status invoice berhasil dimuat"
+        data:
+          type: object
+          required:
+            - invoiceId
+            - invoiceNumber
+            - currentStatus
+            - items
+            - totalItems
+          properties:
+            invoiceId:
+              type: string
+              example: "inv-demo-sample"
+            invoiceNumber:
+              type: string
+              example: "INV-2026-SAMPLE"
+            currentStatus:
+              type: string
+              enum:
+                - TERTAGIH
+                - TERBAYAR
+              example: "TERTAGIH"
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/InvoiceHistoryEntry'
+            totalItems:
+              type: integer
+              example: 1
 
     TaxParameterResponse:
       type: object

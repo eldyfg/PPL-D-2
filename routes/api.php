@@ -31,6 +31,9 @@ Route::prefix('v1')->group(function () {
         // API-K02-05: Detail lengkap invoice, status, keterkaitan, dan riwayat audit
         Route::get('/invoices/{invoiceId}', [InvoiceController::class, 'show']);
 
+        // Riwayat perubahan status audit untuk satu invoice
+        Route::get('/invoices/{invoiceId}/history', [InvoiceController::class, 'history']);
+
         // API-K02-04: Parameter pajak yang berlaku
         Route::get('/tax-parameters/applicable', [TaxParameterController::class, 'applicable']);
     });
